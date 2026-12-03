@@ -1,7 +1,7 @@
 use bevy::prelude::*;
 use bevy_mod_xr::hands::{
-    spawn_hand_bones, HandBone, HandSide, SpawnHandTracker, SpawnHandTrackerCommandExecutor,
-    XrHandBoneRadius,
+    HandBone, HandSide, SpawnHandTracker, SpawnHandTrackerCommandExecutor, XrHandBoneRadius,
+    spawn_hand_bones,
 };
 use bevy_mod_xr::hands::{LeftHand, RightHand, XrHandBoneEntities};
 use bevy_mod_xr::session::{XrPreDestroySession, XrSessionCreated};
@@ -9,7 +9,7 @@ use bevy_mod_xr::spaces::{
     XrPrimaryReferenceSpace, XrReferenceSpace, XrSpaceLocationFlags, XrSpaceSyncSet,
     XrSpaceVelocityFlags, XrVelocity,
 };
-use openxr::{SpaceLocationFlags, SpaceVelocityFlags};
+use openxr::{HandTrackingDataSourceEXT, SpaceLocationFlags, SpaceVelocityFlags};
 
 use crate::helper_traits::ToVec3;
 use crate::resources::OxrFrameState;
@@ -21,6 +21,9 @@ use crate::{openxr_session_available, openxr_session_running};
 pub struct HandTrackingPlugin {
     default_hands: bool,
 }
+#[derive(Resource)]
+pub struct HandTrackingDataSources(pub Vec<HandTrackingDataSourceEXT>);
+
 impl Default for HandTrackingPlugin {
     fn default() -> Self {
         Self {
@@ -50,15 +53,23 @@ fn set_spawn_executor(mut cmds: Commands) {
 }
 
 fn handle_tracker_spawn(world: &mut World, tracker: Entity, side: HandSide) {
+    let data_sources = world
+        .get_resource::<HandTrackingDataSources>()
+        .map(|v| v.0.clone());
     let Some(session) = world.get_resource_mut::<OxrSession>() else {
         error!("unable to get session while creating hand tracker");
         return;
     };
     debug!("spawning hand");
-    let oxr_tracker = match session.create_hand_tracker(match side {
+    let oxr_side = match side {
         HandSide::Left => openxr::HandEXT::LEFT,
         HandSide::Right => openxr::HandEXT::RIGHT,
-    }) {
+    };
+    let r = match &data_sources {
+        Some(sources) => session.create_hand_tracker_with_data_sources(oxr_side, sources),
+        None => session.create_hand_tracker(oxr_side),
+    };
+    let oxr_tracker = match r {
         Ok(t) => t,
         Err(openxr::sys::Result::ERROR_EXTENSION_NOT_PRESENT) => {
             warn!("Handtracking Extension not loaded, Unable to create Handtracker!");
@@ -238,15 +249,21 @@ fn locate_hands(
             let joint = joints[*bone as usize];
             if let Some(mut velocity) = velocity {
                 let Some(vels) = vels.as_ref() else {
-                    error!("somehow got a hand bone with an XrVelocity component, but there are no velocities");
+                    error!(
+                        "somehow got a hand bone with an XrVelocity component, but there are no velocities"
+                    );
                     continue;
                 };
                 let Some(mut vel_flags) = velocity_flags else {
-                    error!("somehow got a hand bone with an XrVelocity component, but without velocity flags");
+                    error!(
+                        "somehow got a hand bone with an XrVelocity component, but without velocity flags"
+                    );
                     continue;
                 };
                 let Some(mut xr_vel_flags) = xr_velocity_flags else {
-                    error!("somehow got a hand bone with an XrVelocity component, but without velocity flags");
+                    error!(
+                        "somehow got a hand bone with an XrVelocity component, but without velocity flags"
+                    );
                     continue;
                 };
                 let vel = vels[*bone as usize];

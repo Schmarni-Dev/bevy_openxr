@@ -20,7 +20,7 @@ bevy = { version = "0.16.0", default-features = false, features = [
 ] }
 bevy_mod_xr = { path = "crates/bevy_xr", version = "0.3.0" }
 bevy_mod_openxr = { path = "crates/bevy_openxr", version = "0.3.0" }
-openxr = "0.22.0"
+openxr.git = "https://github.com/Ralith/openxrs.git"
 thiserror = "2.0.3"
 wgpu = "24.0.1"
 wgpu-hal = "24.0.2"
