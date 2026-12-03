@@ -11,6 +11,7 @@ use bevy_mod_xr::spaces::{
 };
 use openxr::{HandTrackingDataSourceEXT, SpaceLocationFlags, SpaceVelocityFlags};
 
+use crate::exts::OxrEnabledExtensions;
 use crate::helper_traits::ToVec3;
 use crate::resources::OxrFrameState;
 use crate::resources::Pipelined;
@@ -53,9 +54,16 @@ fn set_spawn_executor(mut cmds: Commands) {
 }
 
 fn handle_tracker_spawn(world: &mut World, tracker: Entity, side: HandSide) {
-    let data_sources = world
-        .get_resource::<HandTrackingDataSources>()
-        .map(|v| v.0.clone());
+    let data_source_enabled = world
+        .get_resource::<OxrEnabledExtensions>()
+        .is_some_and(|v| v.ext_hand_tracking_data_source);
+    let data_sources = if data_source_enabled {
+        world
+            .get_resource::<HandTrackingDataSources>()
+            .map(|v| v.0.clone())
+    } else {
+        None
+    };
     let Some(session) = world.get_resource_mut::<OxrSession>() else {
         error!("unable to get session while creating hand tracker");
         return;
